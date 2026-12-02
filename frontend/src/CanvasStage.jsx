@@ -84,6 +84,7 @@ const CanvasStage = forwardRef(function CanvasStage(
   {
     doc, frame, tool, penColor, penSize, eraserSize, smooth, view, setView, size,
     selectedId, setSelectedId, commit, onStrokeEnd, onDuplicate, onDelete,
+    onItemClick, onItemMoveStart,
   },
   ref
 ) {
@@ -303,6 +304,7 @@ const CanvasStage = forwardRef(function CanvasStage(
         });
         if (onItem) {
           sel.stopDrag?.();
+          onItemMoveStart?.({ id: selectedId });
           gesture.current = null;
           itemGesture.current = {
             id: selectedId,
@@ -411,7 +413,10 @@ const CanvasStage = forwardRef(function CanvasStage(
       draggable: selectable,
       listening: selectable,
       onPointerDown: () => selectable && setSelectedId(it.id),
+      onPointerClick: () => selectable && onItemClick?.(it),
+      onDragStart: () => onItemMoveStart?.(it),
       onDragMove: updateBox,
+      onTransformStart: () => onItemMoveStart?.(it),
       onTransform: updateBox,
       onDragEnd: (e) => patch(it.id, { x: e.target.x(), y: e.target.y() }),
       onTransformEnd: (e) => onTransformEnd(it, e),
