@@ -91,12 +91,31 @@ export function StickersPanel({ onAdd }) {
   return (
     <div>
       <Label>Tap a sticker to add it</Label>
-      <div className="flex gap-2 mb-2">
-        {STICKER_GROUPS.map((grp, k) => (
-          <button key={k} className={`btn ${g === k ? 'active' : ''}`} style={{ minHeight: 40, padding: '0 10px', fontSize: 20 }} onClick={() => setG(k)} aria-label={`Sticker group ${k + 1}`}>
-            {grp.name}
-          </button>
-        ))}
+      <div
+        role="tablist"
+        aria-label="Sticker categories"
+        className="flex items-center justify-between gap-1 p-1.5 mb-3 rounded-2xl bg-[#ececec] border-[2.5px] border-[#151515]"
+      >
+        {STICKER_GROUPS.map((grp, k) => {
+          const active = g === k;
+          return (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-label={`Sticker group ${k + 1}`}
+              onClick={() => setG(k)}
+              className={`flex-1 h-10 rounded-xl grid place-items-center text-xl transition-all cursor-pointer ${
+                active
+                  ? 'bg-[#ffe066] border-2 border-[#151515] shadow-[2px_2px_0_#151515] scale-105 opacity-100'
+                  : 'border-2 border-transparent opacity-70 hover:opacity-100 hover:bg-white/70'
+              }`}
+            >
+              {grp.name}
+            </button>
+          );
+        })}
       </div>
       <div className="grid grid-cols-5 gap-2">
         {STICKER_GROUPS[g].items.map((s) => (
