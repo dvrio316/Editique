@@ -128,6 +128,7 @@ function CoinBooth({ onStart }) {
           <text x="84" y="166" textAnchor="middle" fontFamily="Gochi Hand, cursive" fontSize="14" fill="#151515" stroke="none">featured strips</text>
           {/* coin slot */}
           <rect x="46" y="184" width="26" height="26" /><circle cx="52" cy="190" r="1.2" /><circle cx="66" cy="190" r="1.2" />
+          <path className="hint-arrow" d="M59 194v9m-4-3.5l4 4 4-4" strokeWidth="2" />
           <rect x="44" y="216" width="30" height="30" /><rect x="52" y="222" width="14" height="18" strokeWidth="2" fill="#151515" />
           {/* curtain */}
           <g className="curtain" strokeWidth="2.4">
@@ -152,6 +153,7 @@ function CoinBooth({ onStart }) {
 
       <div className={`slot-ring ${near ? 'near' : ''} ${state === 'in' ? 'hit' : ''}`} style={{ left: `${SLOT.x * 100}%`, top: `${SLOT.y * 100}%` }} />
       {state === 'in' && <div className="kaching" style={{ left: `${SLOT.x * 100}%`, top: `${SLOT.y * 100 - 8}%` }}>ka-ching!</div>}
+      {hint && <div className="coin-tip text-base" style={{ left: `${COIN.x * 100}%`, top: `${COIN.y * 100 - 12}%` }}>drag me to the slot!</div>}
 
       <button
         type="button"
@@ -189,8 +191,13 @@ export default function Home({ onStart }) {
 
       <CoinBooth onStart={onStart} />
 
-      <div className="flex flex-col items-center gap-3 mt-3">
-
+      <div className="flex flex-col items-center gap-1.5 mt-3 tagline">
+        <p className="note px-4 py-1.5 hand text-lg text-center leading-snug">
+          Drag the coin into the slot to start!
+        </p>
+        <p className="hand text-sm text-[#555] text-center">
+          (or press Tab &amp; Enter)
+        </p>
       </div>
       
     </div>
