@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.utils import timezone
 
-from .models import Strip
+from .models import BoothSession, Strip, Wallet
 
 
 def create_test_image():
@@ -17,6 +17,11 @@ def create_test_image():
     return SimpleUploadedFile('test.png', buf.read(), content_type='image/png')
 
 
+def create_booth_token(key='device:test', kind='free'):
+    wallet, _ = Wallet.objects.get_or_create(key=key)
+    return BoothSession.objects.create(wallet=wallet, kind=kind).token
+
+
 class FinishAndQrCodeTests(TestCase):
     def test_finish_strip_success(self):
         img_file = create_test_image()
@@ -24,6 +29,7 @@ class FinishAndQrCodeTests(TestCase):
             'image': img_file,
             'title': 'My Test Strip',
             'origin': 'https://editique.vercel.app',
+            'booth_token': create_booth_token(),
         })
         self.assertEqual(response.status_code, 201)
         data = response.json()
@@ -48,6 +54,17 @@ class FinishAndQrCodeTests(TestCase):
         response = self.client.post('/api/strips/finish/', {})
         self.assertEqual(response.status_code, 400)
         self.assertIn('No image uploaded', response.json().get('error', ''))
+
+    def test_finish_strip_requires_booth_session(self):
+        response = self.client.post('/api/strips/finish/', {'image': create_test_image()})
+        self.assertEqual(response.status_code, 402)
+
+    def test_booth_session_cannot_be_reused(self):
+        token = create_booth_token()
+        first = self.client.post('/api/strips/finish/', {'image': create_test_image(), 'booth_token': token})
+        self.assertEqual(first.status_code, 201)
+        second = self.client.post('/api/strips/finish/', {'image': create_test_image(), 'booth_token': token})
+        self.assertEqual(second.status_code, 402)
 
     def test_shared_strip_valid(self):
         img_file = create_test_image()
@@ -101,3 +118,23 @@ class FinishAndQrCodeTests(TestCase):
         response_expired = self.client.get(f'/api/strips/shared/{strip.access_token}/download/')
         self.assertEqual(response_expired.status_code, 410)
         self.assertTrue(response_expired.json().get('expired'))
+
+
+class BoothAccessTests(TestCase):
+    def test_free_trial_then_paywall(self):
+        headers = {'HTTP_X_DEVICE_ID': 'abc-123'}
+        first = self.client.post('/api/booth/start/', **headers)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json()['kind'], 'free')
+        second = self.client.post('/api/booth/start/', **headers)
+        self.assertEqual(second.status_code, 402)
+
+    def test_credit_is_used_after_free_trial(self):
+        headers = {'HTTP_X_DEVICE_ID': 'abc-456'}
+        self.client.post('/api/booth/start/', **headers)  # uses the free trial
+        Wallet.objects.filter(key='device:abc-456').update(credits=1)
+        paid = self.client.post('/api/booth/start/', **headers)
+        self.assertEqual(paid.status_code, 200)
+        self.assertEqual(paid.json()['kind'], 'paid')
+        again = self.client.post('/api/booth/start/', **headers)
+        self.assertEqual(again.status_code, 402)

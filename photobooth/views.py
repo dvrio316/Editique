@@ -1,12 +1,17 @@
 import base64
 import datetime
+import hashlib
+import hmac
 import io
 import json
 import qrcode
+import requests
 
+from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.http import FileResponse, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -14,10 +19,11 @@ from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from PIL import Image
 
-from .models import Strip
+from .models import BoothSession, Payment, Strip, Wallet
 
 User = get_user_model()
 MAX_UPLOAD = 10 * 1024 * 1024  # 10 MB
+PRICE_PESOS = 20
 
 
 def home(request):
@@ -28,7 +34,7 @@ def home(request):
 def _cors(response):
     response['Access-Control-Allow-Origin'] = '*'
     response['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
-    response['Access-Control-Allow-Headers'] = 'Content-Type, X-CSRFToken, Authorization'
+    response['Access-Control-Allow-Headers'] = 'Content-Type, X-CSRFToken, Authorization, X-Device-Id'
     return response
 
 def _err(message, status=400):
@@ -128,6 +134,114 @@ def logout_view(request):
     return JsonResponse({'ok': True})
 
 
+# ---------- booth access (free trial + paid) ----------
+
+def _wallet_key(request):
+    """Logged-in users get their own wallet; guests use their device id."""
+    if request.user.is_authenticated:
+        return f'user:{request.user.id}'
+    did = request.headers.get('X-Device-Id', '').strip()[:64]
+    return f'device:{did}' if did else None
+
+
+@csrf_exempt
+@require_http_methods(['GET', 'OPTIONS'])
+def booth_status(request):
+    if request.method == 'OPTIONS':
+        return _cors(JsonResponse({'ok': True}))
+    key = _wallet_key(request)
+    if not key:
+        return _err('Missing device id.')
+    w, _ = Wallet.objects.get_or_create(key=key)
+    return _cors(JsonResponse({'free_available': not w.free_used, 'credits': w.credits, 'price': PRICE_PESOS}))
+
+
+@csrf_exempt
+@require_http_methods(['POST', 'OPTIONS'])
+def booth_start(request):
+    if request.method == 'OPTIONS':
+        return _cors(JsonResponse({'ok': True}))
+    key = _wallet_key(request)
+    if not key:
+        return _err('Missing device id.')
+    with transaction.atomic():
+        Wallet.objects.get_or_create(key=key)
+        w = Wallet.objects.select_for_update().get(key=key)
+        if not w.free_used:
+            w.free_used = True
+            kind = 'free'
+        elif w.credits > 0:
+            w.credits -= 1
+            kind = 'paid'
+        else:
+            return _cors(JsonResponse({'error': 'payment_required', 'price': PRICE_PESOS}, status=402))
+        w.save()
+        session = BoothSession.objects.create(wallet=w, kind=kind)
+    return _cors(JsonResponse({'ok': True, 'kind': kind, 'booth_token': session.token}))
+
+
+@csrf_exempt
+@require_http_methods(['POST', 'OPTIONS'])
+def booth_checkout(request):
+    if request.method == 'OPTIONS':
+        return _cors(JsonResponse({'ok': True}))
+    key = _wallet_key(request)
+    if not key:
+        return _err('Missing device id.')
+    w, _ = Wallet.objects.get_or_create(key=key)
+    res = requests.post(
+        'https://api.paymongo.com/v1/checkout_sessions',
+        auth=(settings.PAYMONGO_SECRET_KEY, ''),
+        json={'data': {'attributes': {
+            'line_items': [{'currency': 'PHP', 'amount': PRICE_PESOS * 100,
+                            'name': 'Editique photobooth strip', 'quantity': 1}],
+            'payment_method_types': ['gcash'],
+            'success_url': f'{settings.FRONTEND_URL}/?paid=1',
+            'cancel_url': f'{settings.FRONTEND_URL}/',
+        }}},
+        timeout=15,
+    )
+    if res.status_code >= 400:
+        return _err('Could not start payment.', 502)
+    data = res.json()['data']
+    Payment.objects.create(wallet=w, checkout_id=data['id'])
+    return _cors(JsonResponse({'checkout_url': data['attributes']['checkout_url']}))
+
+
+def _valid_paymongo_signature(request):
+    header = request.headers.get('Paymongo-Signature', '')
+    parts = dict(p.split('=', 1) for p in header.split(',') if '=' in p)
+    ts = parts.get('t')
+    sig = parts.get('li') if settings.PAYMONGO_LIVE else parts.get('te')
+    if not ts or not sig:
+        return False
+    expected = hmac.new(
+        settings.PAYMONGO_WEBHOOK_SECRET.encode(),
+        ts.encode() + b'.' + request.body,
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(expected, sig)
+
+
+@csrf_exempt
+@require_POST
+def paymongo_webhook(request):
+    if not _valid_paymongo_signature(request):
+        return JsonResponse({'error': 'bad signature'}, status=400)
+    event = _body(request)['data']['attributes']
+    if event['type'] == 'checkout_session.payment.paid':
+        checkout_id = event['data']['id']
+        with transaction.atomic():
+            p = Payment.objects.select_for_update().filter(checkout_id=checkout_id).first()
+            if p and p.status != 'paid':
+                p.status = 'paid'
+                p.save()
+                w = Wallet.objects.select_for_update().get(pk=p.wallet_id)
+                w.credits += 1
+                w.save()
+    return JsonResponse({'ok': True})
+
+
 # ---------- strips ----------
 
 @require_http_methods(['GET', 'POST'])
@@ -169,13 +283,15 @@ def strip_detail(request, pk):
 @csrf_exempt
 @require_http_methods(['POST', 'OPTIONS'])
 def finish_strip(request):
-    if request.method == 'OPTIONS':
-        return _cors(JsonResponse({'ok': True}))
     """
     Finalize a customized photo strip, save it, set 24h expiration,
     and generate a unique QR code.
-    Accessible to both logged-in users and guests.
+    Accessible to both logged-in users and guests, but only with a valid
+    booth session (free trial or paid credit).
     """
+    if request.method == 'OPTIONS':
+        return _cors(JsonResponse({'ok': True}))
+
     image = request.FILES.get('image')
     if not image:
         return _err('No image uploaded.')
@@ -186,6 +302,11 @@ def finish_strip(request):
     except Exception:
         return _err('The file must be a valid image.')
     image.seek(0)
+
+    # payment check: the strip needs an unused booth session
+    session = BoothSession.objects.filter(token=request.POST.get('booth_token', ''), used=False).first()
+    if session is None:
+        return _err('Please start a session first.', 402)
 
     now = timezone.now()
     expires_at = now + datetime.timedelta(hours=24)
@@ -198,6 +319,10 @@ def finish_strip(request):
         image=image,
         expires_at=expires_at,
     )
+
+    # this session has now been used up
+    session.used = True
+    session.save(update_fields=['used'])
 
     # Determine base frontend origin for the QR code URL
     origin = request.POST.get('origin') or request.headers.get('Origin')
@@ -220,12 +345,13 @@ def finish_strip(request):
 @csrf_exempt
 @require_http_methods(['GET', 'OPTIONS'])
 def shared_strip(request, token):
-    if request.method == 'OPTIONS':
-        return _cors(JsonResponse({'ok': True}))
     """
     Retrieve shared customized photo strip metadata by token.
     Validates token and backend 24-hour expiration.
     """
+    if request.method == 'OPTIONS':
+        return _cors(JsonResponse({'ok': True}))
+
     strip = Strip.objects.filter(access_token=token).first()
     if not strip:
         return _err('Invalid QR code. Photo strip not found.', 404)
@@ -251,11 +377,12 @@ def shared_strip(request, token):
 @csrf_exempt
 @require_http_methods(['GET', 'OPTIONS'])
 def download_shared_strip(request, token):
-    if request.method == 'OPTIONS':
-        return _cors(JsonResponse({'ok': True}))
     """
     Direct download endpoint for a shared customized photo strip with expiration check.
     """
+    if request.method == 'OPTIONS':
+        return _cors(JsonResponse({'ok': True}))
+
     strip = Strip.objects.filter(access_token=token).first()
     if not strip:
         return _err('Invalid QR code. Photo strip not found.', 404)

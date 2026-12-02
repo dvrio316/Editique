@@ -5,8 +5,9 @@ import DoodlePage from './DoodlePage.jsx';
 import Frames from './Frames.jsx';
 import QrCodeScreen from './QrCodeScreen.jsx';
 import SharedStrip from './SharedStrip.jsx';
+import Paywall from './Paywall.jsx';
 import { BUILTIN } from './frames.js';
-import { api } from './api.js';
+import { api, booth } from './api.js';
 
 function getInitialToken() {
   if (typeof window === 'undefined') return null;
@@ -27,12 +28,75 @@ export default function App() {
   const [session, setSession] = useState(0); // remount the doodle page for each new strip
   const [qrData, setQrData] = useState(null);
 
+  // free trial / payment state
+  const [boothToken, setBoothToken] = useState(null);
+  const [paywall, setPaywall] = useState(null); // { price, busy } or null
+  const [starting, setStarting] = useState(false);
+
   useEffect(() => {
     api.csrf().catch(() => {});
+    // coming back from GCash checkout
+    const p = new URLSearchParams(window.location.search);
+    if (p.get('paid') === '1') {
+      window.history.replaceState({}, '', '/');
+      setScreen('checking');
+    }
   }, []);
 
+  // wait for the webhook to add the credit after GCash redirects back
+  useEffect(() => {
+    if (screen !== 'checking') return;
+    let tries = 0;
+    const id = setInterval(async () => {
+      tries += 1;
+      try {
+        const r = await booth.status();
+        if (r.data.credits > 0 || tries > 15) {
+          clearInterval(id);
+          setScreen('frames');
+        }
+      } catch {
+        if (tries > 15) {
+          clearInterval(id);
+          setScreen('home');
+        }
+      }
+    }, 2000);
+    return () => clearInterval(id);
+  }, [screen]);
+
+  // the gate: runs `next` only if the user has a free trial or a credit
+  const beginSession = async (next) => {
+    if (boothToken) return next(); // already paid for this strip
+    if (starting) return;
+    setStarting(true);
+    try {
+      const r = await booth.start();
+      if (r.status === 402) {
+        setPaywall({ price: r.data.price ?? 20, busy: false });
+        return;
+      }
+      if (!r.ok) {
+        alert('Something went wrong. Please try again.');
+        return;
+      }
+      setBoothToken(r.data.booth_token);
+      next();
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const handlePay = async () => {
+    setPaywall((p) => ({ ...p, busy: true }));
+    const r = await booth.checkout();
+    if (r.ok) window.location.href = r.data.checkout_url;
+    else setPaywall((p) => ({ ...p, busy: false }));
+  };
+
   const handleFinish = async (blob) => {
-    const res = await api.finishStrip(blob);
+    const res = await api.finishStrip(blob, { boothToken });
+    setBoothToken(null); // this payment is now used up
     setQrData(res);
     setScreen('qr');
   };
@@ -40,6 +104,7 @@ export default function App() {
   const handleDone = () => {
     setPhotos(null);
     setQrData(null);
+    setBoothToken(null);
     setSession((s) => s + 1);
     setScreen('home');
   };
@@ -50,6 +115,7 @@ export default function App() {
     }
     setSharedToken(null);
     setPhotos(null);
+    setBoothToken(null);
     setSession((s) => s + 1);
     setScreen('home');
   };
@@ -67,20 +133,24 @@ export default function App() {
         {screen === 'home' && (
           <Home
             onStart={() => setScreen('frames')}
-            onSkip={() => {
-              setPhotos(null);
-              setSession((s) => s + 1);
-              setScreen('doodle');
-            }}
+            onSkip={() =>
+              beginSession(() => {
+                setPhotos(null);
+                setSession((s) => s + 1);
+                setScreen('doodle');
+              })
+            }
           />
         )}
         {screen === 'frames' && (
           <Frames
             onBack={() => setScreen('home')}
-            onSelect={(f) => {
-              setFrame(f);
-              setScreen('camera');
-            }}
+            onSelect={(f) =>
+              beginSession(() => {
+                setFrame(f);
+                setScreen('camera');
+              })
+            }
           />
         )}
         {screen === 'camera' && (
@@ -114,6 +184,16 @@ export default function App() {
           <SharedStrip
             token={sharedToken}
             onGoToBooth={handleGoToBooth}
+          />
+        )}
+
+        {screen === 'checking' && <Paywall checking />}
+        {paywall && (
+          <Paywall
+            price={paywall.price}
+            busy={paywall.busy}
+            onPay={handlePay}
+            onClose={() => setPaywall(null)}
           />
         )}
       </div>
