@@ -114,7 +114,12 @@ const CanvasStage = forwardRef(function CanvasStage(
   const [fontTick, setFontTick] = useState(0);
 
   useEffect(() => {
-    document.fonts?.ready.then(() => setFontTick((t) => t + 1));
+    const fonts = document.fonts;
+    if (!fonts) return;
+    const bump = () => setFontTick((t) => t + 1);
+    fonts.ready.then(bump);
+    fonts.addEventListener?.('loadingdone', bump);
+    return () => fonts.removeEventListener?.('loadingdone', bump);
   }, []);
 
   // export only the card (not the pan/zoom viewport, shadow or selection box)
