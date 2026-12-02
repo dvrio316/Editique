@@ -3,12 +3,22 @@ import { useState } from 'react';
 export default function QrCodeScreen({ qrData, onBack, onDone }) {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = () => {
-    if (qrData?.access_url) {
-      navigator.clipboard?.writeText(qrData.access_url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    if (!qrData?.access_url) return;
+    try {
+      await navigator.clipboard.writeText(qrData.access_url);
+    } catch {
+      const el = document.createElement('textarea');
+      el.value = qrData.access_url;
+      el.style.position = 'fixed';
+      el.style.opacity = '0';
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      el.remove();
     }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -59,10 +69,26 @@ export default function QrCodeScreen({ qrData, onBack, onDone }) {
             <button
               type="button"
               onClick={handleCopy}
-              className="text-xs text-[#555] hover:text-[#151515] underline cursor-pointer mt-1"
-              title="Copy link"
+              className="btn font-marker text-base px-5 py-1.5 mt-1"
+              style={{
+                minHeight: 40,
+                background: copied ? '#151515' : '#ffe066',
+                color: copied ? '#ffffff' : '#151515',
+                boxShadow: '2px 2px 0 #151515',
+              }}
+              title="Copy photo strip link"
             >
-              {copied ? 'Link copied! ✓' : 'Copy photo strip link'}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                {copied ? (
+                  <path d="M20 6 9 17l-5-5" />
+                ) : (
+                  <>
+                    <rect x="9" y="9" width="13" height="13" rx="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </>
+                )}
+              </svg>
+              <span>{copied ? 'Link Copied!' : 'Copy Link'}</span>
             </button>
           )}
         </div>
