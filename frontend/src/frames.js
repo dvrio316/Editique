@@ -1,13 +1,16 @@
 // Frame definitions, layout maths, and "bring your own frame" helpers.
 export const CARD_W = 400;
 
-// Built-in frames are drawn in code. "Customize" starts as a pink classic you can recolor.
+// Cloud Coffee frames: PNGs in /public/frames with transparent photo windows.
+// Window positions were measured on the 600x1800 originals; S scales them to the 400-wide card.
+const S = CARD_W / 600;
+const cloudSlots = (ys, h) => ys.map((y) => ({ x: 43 * S, y: y * S, w: 514 * S, h: h * S }));
+
 export const BUILTIN = [
-  { id: 'classic', name: 'Classic', count: 3, color: '#ffffff', holes: false, caption: 'Editique', captionColor: '#151515' },
-  { id: 'film', name: 'Film', count: 4, color: '#1a1410', holes: true, holeColor: '#ffffff' },
-  { id: 'maroon', name: 'Dark', count: 3, color: '#151515', holes: false, caption: 'Editique', captionColor: '#ffffff' },
-  { id: 'redfilm', name: 'Grey film', count: 4, color: '#8a8a8a', holes: true, holeColor: '#ffffff' },
-  { id: 'custom', name: 'Customize', count: 3, color: '#e6e6e6', holes: false, caption: 'Editique', captionColor: '#151515', custom: true },
+  { id: 'pink-4', name: 'Pink 4 strips', count: 4, image: '/frames/PINK_BG_WHITE_LOGO_4_STRIPS.png', h: 1200, slots: cloudSlots([51, 430, 809, 1188], 351), color: '#ffffff' },
+  { id: 'pink-3', name: 'Pink 3 strips', count: 3, image: '/frames/PINK_BG_WHITE_LOGO_3_STRIPS.png', h: 1200, slots: cloudSlots([51, 529, 1008], 442), color: '#ffffff' },
+  { id: 'white-4', name: 'White 4 strips', count: 4, image: '/frames/WHITE_BG_PINK_LOGO_4_STRIPS.png', h: 1200, slots: cloudSlots([51, 430, 809, 1188], 351), color: '#ffffff' },
+  { id: 'white-3', name: 'White 3 strips', count: 3, image: '/frames/WHITE_BG_PINK_LOGO_3_STRIPS.png', h: 1200, slots: cloudSlots([51, 529, 1008], 442), color: '#ffffff' },
 ];
 
 // card size + photo slots (card units, card is always 400 wide)
