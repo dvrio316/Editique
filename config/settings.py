@@ -2,7 +2,6 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from corsheaders.defaults import default_headers
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -133,11 +132,6 @@ CORS_ALLOWED_ORIGINS = [
     o.strip() for o in os.environ.get('CORS_ALLOWED_ORIGINS', '').split(',') if o.strip()
 ]
 
-CORS_ALLOW_HEADERS = [
-    *default_headers,
-    'x-device-id',
-]
-
 # --- Database: Postgres on the server (DATABASE_URL from Neon), SQLite locally ---
 if os.environ.get('DATABASE_URL'):
     import dj_database_url
@@ -162,9 +156,4 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-
-PAYMONGO_SECRET_KEY = os.environ.get('PAYMONGO_SECRET_KEY', '')
-PAYMONGO_WEBHOOK_SECRET = os.environ.get('PAYMONGO_WEBHOOK_SECRET', '')
-PAYMONGO_LIVE = os.environ.get('PAYMONGO_LIVE') == '1'
-FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:5173')
 

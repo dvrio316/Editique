@@ -45,26 +45,3 @@ class Strip(models.Model):
         if not self.expires_at:
             return False
         return timezone.now() > self.expires_at
-
-
-class Wallet(models.Model):
-    """One per logged-in user ("user:5") or per guest device ("device:<uuid>")."""
-    key = models.CharField(max_length=80, unique=True)
-    free_used = models.BooleanField(default=False)
-    credits = models.PositiveIntegerField(default=0)
-
-
-class Payment(models.Model):
-    wallet = models.ForeignKey(Wallet, on_delete=models.CASCADE)
-    checkout_id = models.CharField(max_length=100, unique=True)
-    status = models.CharField(max_length=20, default='pending')  # pending / paid
-    created_at = models.DateTimeField(auto_now_add=True)
-
-
-class BoothSession(models.Model):
-    """Proof that a strip was paid for (free or credit). Used up when the strip is finished."""
-    wallet = models.ForeignKey(Wallet, on_delete=models.CASCADE)
-    token = models.CharField(max_length=64, unique=True, default=default_access_token)
-    kind = models.CharField(max_length=10)  # free / paid
-    used = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
