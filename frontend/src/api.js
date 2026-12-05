@@ -1,10 +1,7 @@
 // Small client for the Django API. In dev, Vite forwards /api and /media to Django (vite.config.js).
 // Uses Django's session cookie + CSRF token, so no extra packages are needed.
 
-export const API_BASE =
-  typeof window !== 'undefined' && window.location.hostname.includes('vercel.app')
-    ? 'https://editique.onrender.com'
-    : '';
+export const API_BASE = '';
 
 const getCookie = (name) => {
   const hit = document.cookie.split('; ').find((r) => r.startsWith(name + '='));
@@ -24,7 +21,7 @@ async function request(path, { method = 'GET', json, form } = {}) {
 
   let res;
   try {
-    res = await fetch(API_BASE + '/api' + path, { method, headers, body });
+    res = await fetch(API_BASE + '/api' + path, { method, headers, body, credentials: 'include',});
   } catch {
     throw Object.assign(new Error('Cannot reach the server. Is Django running?'), { status: 0 });
   }
