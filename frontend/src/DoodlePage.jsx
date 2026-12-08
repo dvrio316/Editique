@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import CanvasStage, { clampScale } from './CanvasStage.jsx';
-import { BackgroundPanel, FiltersPanel, StickersPanel, TextPanel } from './Panels.jsx';
+import { FiltersPanel, StickersPanel, TextPanel } from './Panels.jsx';
 import { PRESETS, uid, useHistory } from './utils.js';
 import { layout } from './frames.js';
 
@@ -27,13 +27,6 @@ const IconEraser = () => (
   <Svg>
     <path d="M4 16l9-9a2 2 0 013 0l3 3a2 2 0 010 3l-6 6H8z" fill="currentColor" />
     <path d="M13 20h8" />
-  </Svg>
-);
-const IconImage = () => (
-  <Svg>
-    <rect x="3" y="4" width="18" height="16" rx="2" />
-    <circle cx="9" cy="10" r="1.5" fill="currentColor" />
-    <path d="M4 18l5-5 4 4 3-3 4 4" />
   </Svg>
 );
 
@@ -377,7 +370,6 @@ export default function DoodlePage({ photos, frame, onBack, onFinish }) {
               <button className="absolute right-2 top-1 text-xl" onClick={() => setPanel(null)} aria-label="Close panel">
                 ✕
               </button>
-              {panel === 'bg' && <BackgroundPanel doc={doc} commit={commit} />}
               {panel === 'stickers' && <StickersPanel onAdd={addSticker} />}
               {panel === 'text' && <TextPanel selected={selected} onAdd={addText} onChange={patchSelected} />}
               {panel === 'filters' && <FiltersPanel doc={doc} commit={commit} />}
@@ -466,9 +458,6 @@ export default function DoodlePage({ photos, frame, onBack, onFinish }) {
             </Tool>
             <Tool label="Text" active={panel === 'text'} onClick={() => togglePanel('text')}>
               <b style={{ fontFamily: 'Libre Baskerville, serif' }}>Aa</b>
-            </Tool>
-            <Tool label="Photo/BG" active={panel === 'bg'} onClick={() => togglePanel('bg')}>
-              <IconImage />
             </Tool>
             <Tool label="Filters" active={panel === 'filters'} onClick={() => togglePanel('filters')}>
               <span style={{ fontSize: 24 }}>◐</span>

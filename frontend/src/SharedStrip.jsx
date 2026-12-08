@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, API_BASE } from './api.js';
+import TermsModal from './TermsModal.jsx';
 
 export default function SharedStrip({ token, onGoToBooth }) {
   const [data, setData] = useState(null);
@@ -7,6 +8,7 @@ export default function SharedStrip({ token, onGoToBooth }) {
   const [error, setError] = useState(token ? null : 'No photo strip token provided.');
   const [isExpired, setIsExpired] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -150,7 +152,19 @@ export default function SharedStrip({ token, onGoToBooth }) {
             </button>
           </div>
         )}
+
+        <footer className="pt-4 pb-1 text-center shrink-0">
+          <button
+            type="button"
+            onClick={() => setTermsOpen(true)}
+            className="hand text-xs text-[#555] hover:text-[#151515] underline cursor-pointer"
+          >
+            Terms of Use &amp; Privacy Policy
+          </button>
+        </footer>
       </main>
+
+      <TermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
     </div>
   );
 }
