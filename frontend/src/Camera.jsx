@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { layout } from './frames.js';
+import editiqueLogo from './assets/editique-logo.png';
 
 const OUT_W = 960;
 
@@ -117,7 +118,7 @@ export default function Camera({ onDone, onBack, frame }) {
         <button className="absolute left-4 top-3 text-[#151515] text-3xl font-bold leading-none px-2" onClick={onBack} aria-label="Back">
           ‹
         </button>
-        <h1 className="title-box text-xl">Editique</h1>
+        <img src={editiqueLogo} alt="Editique" className="h-8 w-auto object-contain select-none" />
         <span className="absolute right-5 top-4 text-sm font-marker text-[#151515] -rotate-3">
           {shots.length}/{SHOTS}
         </span>
