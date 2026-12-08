@@ -3,6 +3,7 @@ import CanvasStage, { clampScale } from './CanvasStage.jsx';
 import { FiltersPanel, StickersPanel, TextPanel } from './Panels.jsx';
 import { PRESETS, uid, useHistory } from './utils.js';
 import { layout } from './frames.js';
+import editiqueLogo from './assets/editique-logo.png';
 
 /* ---- small inline icons so the bar looks like the prototype ---- */
 const Svg = ({ children }) => (
@@ -313,7 +314,7 @@ export default function DoodlePage({ photos, frame, onBack, onFinish }) {
             <button className="icon-btn" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
             <button className="icon-btn" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">↷</button>
           </div>
-          <h1 className="title-box text-base">EDITIQUE</h1>
+          <img src={editiqueLogo} alt="Editique" className="h-8 w-auto object-contain select-none" />
           <button
             className="btn text-sm font-marker px-3 py-1"
             style={{ minHeight: 38 }}

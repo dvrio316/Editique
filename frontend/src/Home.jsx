@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import TermsModal from './TermsModal.jsx';
+import editiqueLogo from './assets/editique-logo.png';
 
 // positions inside the booth drawing, as fractions of its width / height
 const SLOT = { x: 59 / 300, y: 231 / 330 };
@@ -200,14 +201,11 @@ export default function Home({ onStart }) {
 
   return (
     <div className="relative flex-1 h-full flex flex-col items-center justify-center overflow-y-auto scroll-hide px-5 py-6">
-      <h1 className="brand" aria-label="Editique">
-        <span className="brand-hl" aria-hidden />
-        {'EDITIQUE'.split('').map((c, i) => (
-          <span key={i} aria-hidden className="brand-letter" style={{ animationDelay: `${i * 0.09}s, ${1.4 + i * 0.12}s` }}>
-            {c}
-          </span>
-        ))}
-      </h1>
+      <img
+        src={editiqueLogo}
+        alt="Editique"
+        className="w-56 sm:w-64 h-auto object-contain mb-1 select-none"
+      />
       <p className="hand text-lg text-center -rotate-1 mb-3 tagline">photo booth · doodle studio</p>
 
       <CoinBooth

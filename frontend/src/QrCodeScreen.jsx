@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import editiqueLogo from './assets/editique-logo.png';
 
 export default function QrCodeScreen({ qrData, onBack, onDone }) {
   const [copied, setCopied] = useState(false);
@@ -28,7 +29,7 @@ export default function QrCodeScreen({ qrData, onBack, onDone }) {
         <button className="icon-btn" onClick={onBack} aria-label="Back to editing" title="Back to editing">
           ‹
         </button>
-        <h1 className="title-box text-base">EDITIQUE</h1>
+        <img src={editiqueLogo} alt="Editique" className="h-8 w-auto object-contain select-none" />
         <span style={{ width: 40 }} />
       </header>
 

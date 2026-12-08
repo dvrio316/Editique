@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, API_BASE } from './api.js';
 import TermsModal from './TermsModal.jsx';
+import editiqueLogo from './assets/editique-logo.png';
 
 export default function SharedStrip({ token, onGoToBooth }) {
   const [data, setData] = useState(null);
@@ -74,7 +75,7 @@ export default function SharedStrip({ token, onGoToBooth }) {
     <div className="flex flex-col h-full overflow-hidden">
       {/* header */}
       <header className="relative flex items-center justify-center px-3 pt-3 pb-2 shrink-0">
-        <h1 className="title-box text-base">EDITIQUE</h1>
+        <img src={editiqueLogo} alt="Editique" className="h-8 w-auto object-contain select-none" />
       </header>
 
       {/* main content */}
